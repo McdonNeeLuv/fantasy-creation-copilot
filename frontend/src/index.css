@@ -1,0 +1,235 @@
+/* ===========================================================================
+   主题令牌：默认浅色；[data-theme="dark"] 覆盖为深色。
+   紫色调（violet）为强调色，整体走 Apple 简洁风。
+   =========================================================================== */
+:root {
+  /* 紫色强调 */
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-soft: #f1ebff;
+  --accent-contrast: #ffffff;
+
+  /* 背景 / 表面（浅紫色调）*/
+  --bg: #ece7f8;
+  --surface: rgba(255, 255, 255, 0.78);
+  --surface-solid: #ffffff;
+  --surface-2: #f4f0fb;
+  --sidebar-bg: rgba(240, 235, 250, 0.82);
+
+  /* 文本 */
+  --text: #1d1b26;
+  --text-muted: #6f6b7d;
+
+  /* 边框 / 阴影 */
+  --border: rgba(20, 12, 40, 0.1);
+  --border-strong: rgba(20, 12, 40, 0.16);
+  --shadow-sm: 0 1px 2px rgba(24, 12, 50, 0.06);
+  --shadow-md: 0 8px 24px rgba(24, 12, 50, 0.08);
+  --shadow-lg: 0 16px 40px rgba(24, 12, 50, 0.12);
+
+  /* 语义色（严重程度） */
+  --sev-high: #e5484d;
+  --sev-medium: #f5a623;
+  --sev-low: #e6b800;
+  --danger: #e5484d;
+
+  /* 滚动条（浅色） */
+  --scroll-track: rgba(20, 12, 40, 0.04);
+  --scroll-thumb: rgba(20, 12, 40, 0.22);
+  --scroll-thumb-hover: rgba(20, 12, 40, 0.38);
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 18px;
+
+  /* 苹果风缓动曲线 + 时长 */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur: 180ms;
+
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="dark"] {
+  --accent: #a78bfa;
+  --accent-hover: #b9a4fc;
+  --accent-soft: rgba(167, 139, 250, 0.16);
+  --accent-contrast: #1a1526;
+
+  /* 背景 / 表面（深紫色调）*/
+  --bg: #15111f;
+  --surface: rgba(45, 38, 62, 0.72);
+  --surface-solid: #241d33;
+  --surface-2: #1e1830;
+  --sidebar-bg: rgba(31, 25, 46, 0.85);
+
+  --text: #ece9f3;
+  --text-muted: #9b96a8;
+
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
+
+  --sev-high: #ff6369;
+  --sev-medium: #ffb84d;
+  --sev-low: #f5d247;
+  --danger: #ff6369;
+
+  /* 滚动条（深色）：轨道深灰、滑块稍亮、悬浮更亮 */
+  --scroll-track: rgba(255, 255, 255, 0.05);
+  --scroll-thumb: rgba(255, 255, 255, 0.18);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.32);
+}
+
+/* ===== 全局自定义滚动条（所有独立滚动区域统一）===== */
+* {
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track); /* Firefox: thumb track */
+}
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text);
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+/* ---- 表单控件 ---- */
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  background: var(--surface-solid);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+textarea {
+  resize: vertical;
+}
+::placeholder {
+  color: var(--text-muted);
+}
+
+/* ---- 按钮 ---- */
+button {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  color: var(--text);
+  border-radius: 980px; /* 胶囊形，苹果风 */
+  padding: 7px 15px;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease),
+    transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+button:hover {
+  background: var(--surface-2);
+  transform: scale(1.08);
+  will-change: transform;
+}
+button:active {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  button:hover,
+  button:active {
+    transform: none;
+  }
+}
+button.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: transparent;
+  box-shadow: var(--shadow-sm);
+}
+button.primary:hover {
+  background: var(--accent-hover);
+}
+button.danger {
+  color: var(--danger);
+  border-color: transparent;
+  background: transparent;
+}
+button.danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+button.danger-solid {
+  background: var(--danger);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: var(--shadow-sm);
+}
+button.danger-solid:hover {
+  background: color-mix(in srgb, var(--danger) 85%, #000);
+}
+button.ghost {
+  border-color: transparent;
+  background: transparent;
+}
+button.ghost:hover {
+  background: var(--surface-2);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
