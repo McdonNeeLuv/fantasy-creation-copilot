@@ -268,13 +268,19 @@ function GraphInner({ projectId, onError }) {
     });
   }, []);
 
-  async function reload() {
+  async function fetchData() {
+    const [chars, rels] = await Promise.all([
+      listCharacters(projectId),
+      listRelations(projectId),
+    ]);
+    relsRef.current = rels;
+    return { chars, rels };
+  }
+
+  // 首次载入：径向布局 + 取景
+  async function initialLoad() {
     try {
-      const [chars, rels] = await Promise.all([
-        listCharacters(projectId),
-        listRelations(projectId),
-      ]);
-      relsRef.current = rels;
+      const { chars, rels } = await fetchData();
       const { pos, centerId } = computeRadialLayout(chars, rels);
       centerIdRef.current = centerId;
       posRef.current = pos;
@@ -286,8 +292,44 @@ function GraphInner({ projectId, onError }) {
     }
   }
 
+  // 增量刷新：保留已有节点位置（含拖拽）+ 不重新取景 → 缩放/位移不被重置。
+  // 新增的人物放到当前节点群中心附近；新增/删除关系只更新边。
+  async function refreshData() {
+    try {
+      const { chars, rels } = await fetchData();
+      const cur = rf.getNodes();
+      const posMap = {};
+      cur.forEach((n) => {
+        posMap[n.id] = n.position;
+      });
+      const pts = Object.values(posMap);
+      const centroid = pts.length
+        ? {
+            x: pts.reduce((s, p) => s + p.x, 0) / pts.length,
+            y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+          }
+        : { x: 0, y: 0 };
+      const centerId = (chars.find((c) => (c.role || "").includes("主角")) || chars[0] || {}).id;
+      const pos = {};
+      chars.forEach((c) => {
+        pos[c.id] =
+          posMap[String(c.id)] || {
+            x: centroid.x + (Math.random() * 160 - 80),
+            y: centroid.y + (Math.random() * 160 - 80),
+          };
+      });
+      centerIdRef.current = centerId;
+      posRef.current = pos;
+      setNodes(buildNodes(chars, pos, centerId));
+      setEdges(buildEdges(rels, pos));
+      // 不调用 refit()，react-flow 会保留当前 zoom/pan
+    } catch (e) {
+      onError(e.friendlyMessage);
+    }
+  }
+
   useEffect(() => {
-    reload();
+    initialLoad();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
@@ -341,7 +383,7 @@ function GraphInner({ projectId, onError }) {
   async function renameCharacter(id, name) {
     try {
       await updateCharacter(projectId, id, { name });
-      await reload();
+      await refreshData();
     } catch (e) {
       onError(e.friendlyMessage);
     }
@@ -350,7 +392,7 @@ function GraphInner({ projectId, onError }) {
   async function addNode() {
     try {
       await createCharacter(projectId, { name: "新角色" });
-      await reload();
+      await refreshData();
     } catch (e) {
       onError(e.friendlyMessage);
     }
@@ -382,7 +424,7 @@ function GraphInner({ projectId, onError }) {
     if (!ok) return;
     try {
       await deleteCharacter(projectId, id);
-      await reload();
+      await refreshData();
     } catch (e) {
       onError(e.friendlyMessage);
     }
@@ -404,7 +446,7 @@ function GraphInner({ projectId, onError }) {
         });
       }
       setLabelEdit(null);
-      await reload();
+      await refreshData();
     } catch (e) {
       onError(e.friendlyMessage);
     }
@@ -414,7 +456,7 @@ function GraphInner({ projectId, onError }) {
     try {
       for (const id of labelEdit.ids || []) await deleteRelation(projectId, id);
       setLabelEdit(null);
-      await reload();
+      await refreshData();
     } catch (e) {
       onError(e.friendlyMessage);
     }

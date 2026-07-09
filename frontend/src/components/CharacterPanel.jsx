@@ -228,7 +228,7 @@ export default function CharacterPanel({ projectId, onError }) {
 
           {/* 人物关系 */}
           <div className="section-title">🔗 人物关系（{relations.length}）</div>
-          <div className="card">
+          <div className="card no-hover">
             <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
               <input
                 style={{ width: 130 }}

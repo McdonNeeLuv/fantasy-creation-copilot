@@ -485,6 +485,11 @@
   transform: scale(1.06);
   box-shadow: var(--shadow-md);
 }
+/* 外层容器不放大（如人物关系列表容器）；只让内部条目行有悬浮反馈 */
+.card.no-hover:hover {
+  transform: none;
+  box-shadow: var(--shadow-sm);
+}
 .issue {
   transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
@@ -539,12 +544,16 @@
   height: 100%;
   overflow-y: auto;
   border-left: 1px solid var(--border);
-  padding-left: 16px;
+  padding: 2px 8px 2px 16px; /* 右侧留出放大所需空间，避免溢出 */
 }
 .side-fn-btn {
   width: 100%;
   margin-bottom: 6px;
   justify-content: center;
+}
+/* 满宽按钮悬浮放大幅度收小，配合容器 padding，放大后不溢出边框 */
+.side-fn-btn:hover {
+  transform: scale(1.025);
 }
 .func-results {
   margin-top: 12px;
@@ -1220,6 +1229,12 @@
   background: var(--surface-solid);
   margin-bottom: 6px;
   font-size: 13px;
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.rel-item:hover {
+  transform: scale(1.03);
+  box-shadow: var(--shadow-sm);
+  z-index: 1;
 }
 .rel-item .arrow {
   color: var(--accent);

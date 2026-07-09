@@ -152,8 +152,8 @@ export function ChapterWorkspaceProvider({ projectId, onError, children }) {
   function selectChapter(ch) {
     setActiveId(ch.id);
     setDraft({ title: ch.title || "", content: ch.content || "" });
-    setIssues(null);
-    setExtractSummary(null);
+    // 注意：不清空 issues / extractSummary —— 检测结果与提取内容是「项目级」常驻展示，
+    // 切换不同章节时不应丢失，方便对照不同章节正文核对（仅切换项目时才重置）
     localStorage.setItem(lastChapterKey(projectId), String(ch.id));
   }
 
