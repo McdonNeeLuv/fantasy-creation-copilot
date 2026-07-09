@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   listWorldSettings,
   createWorldSetting,
@@ -16,6 +16,11 @@ export default function WorldSettingPanel({ projectId, onError }) {
   const [items, setItems] = useState([]);
   const [editing, setEditing] = useState(null);
   const [collapsed, setCollapsed] = useState(() => new Set());
+  const [newCategories, setNewCategories] = useState([]);
+  const [addingCat, setAddingCat] = useState(false);
+  const [catName, setCatName] = useState("");
+  const [dropCat, setDropCat] = useState(null);
+  const dragId = useRef(null);
 
   async function load() {
     try {
@@ -29,25 +34,63 @@ export default function WorldSettingPanel({ projectId, onError }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  const groups = useMemo(() => {
-    const map = new Map();
+  const categoryNames = useMemo(() => {
+    const out = [];
+    const seen = new Set();
     for (const s of items) {
-      const k = (s.category || "").trim() || "未分类";
-      if (!map.has(k)) map.set(k, []);
-      map.get(k).push(s);
+      const k = (s.category || "").trim();
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        out.push(k);
+      }
     }
-    return [...map.entries()];
-  }, [items]);
-  const allCategories = useMemo(
-    () => [...new Set(items.map((s) => (s.category || "").trim()).filter(Boolean))],
-    [items]
-  );
+    for (const k of newCategories) {
+      const kk = (k || "").trim();
+      if (kk && !seen.has(kk)) {
+        seen.add(kk);
+        out.push(kk);
+      }
+    }
+    return out;
+  }, [items, newCategories]);
+  const allCategories = categoryNames;
+  const itemsOf = (cat) =>
+    items.filter((s) => ((s.category || "").trim() || null) === cat);
+  const unclassified = itemsOf(null);
+
   function toggle(cat) {
     setCollapsed((s) => {
       const n = new Set(s);
       n.has(cat) ? n.delete(cat) : n.add(cat);
       return n;
     });
+  }
+
+  function addCategory() {
+    const n = catName.trim();
+    setAddingCat(false);
+    setCatName("");
+    if (!n) return;
+    if (!categoryNames.includes(n)) setNewCategories((s) => [...s, n]);
+  }
+
+  async function assignCategory(id, category) {
+    const s = items.find((x) => x.id === id);
+    if (!s) return;
+    if (((s.category || "").trim() || null) === (category || null)) return;
+    try {
+      await updateWorldSetting(projectId, id, { category: category || null });
+      await load();
+    } catch (e) {
+      onError(e.friendlyMessage);
+    }
+  }
+  function onGroupDrop(e, cat) {
+    e.preventDefault();
+    const id = dragId.current;
+    dragId.current = null;
+    setDropCat(null);
+    if (id != null) assignCategory(id, cat);
   }
 
   async function save() {
@@ -89,7 +132,11 @@ export default function WorldSettingPanel({ projectId, onError }) {
       exit={{ opacity: 0, scale: 0.94 }}
       whileHover={{ scale: 1.06 }}
       transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-      className="card"
+      className="card draggable-card"
+      draggable
+      onDragStart={() => {
+        dragId.current = s.id;
+      }}
     >
       <div className="row" style={{ justifyContent: "space-between" }}>
         <strong>{s.title}</strong>
@@ -111,24 +158,81 @@ export default function WorldSettingPanel({ projectId, onError }) {
         <button className="primary" onClick={() => setEditing({ ...EMPTY })}>
           + 新建条目
         </button>
+        {addingCat ? (
+          <span className="row" style={{ gap: 6 }}>
+            <input
+              autoFocus
+              style={{ width: 150 }}
+              placeholder="分类名称，如 修炼体系"
+              value={catName}
+              onChange={(e) => setCatName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addCategory();
+                if (e.key === "Escape") {
+                  setAddingCat(false);
+                  setCatName("");
+                }
+              }}
+            />
+            <button className="primary" onClick={addCategory}>
+              确定
+            </button>
+            <button
+              onClick={() => {
+                setAddingCat(false);
+                setCatName("");
+              }}
+            >
+              取消
+            </button>
+          </span>
+        ) : (
+          <button onClick={() => setAddingCat(true)}>+ 新建分类</button>
+        )}
       </div>
 
-      {items.length === 0 && <div className="muted">还没有世界观条目</div>}
+      {items.length === 0 && categoryNames.length === 0 && (
+        <div className="muted">还没有世界观条目</div>
+      )}
 
-      {groups.map(([cat, list]) => (
-        <div key={cat} className="cat-group">
-          <div className="cat-header" onClick={() => toggle(cat)}>
-            <span className="vol-toggle">{collapsed.has(cat) ? "▸" : "▾"}</span>
-            <span className="cat-title">{cat}</span>
-            <span className="vol-count">{list.length}</span>
-          </div>
-          {!collapsed.has(cat) && (
-            <div className="grid">
-              <AnimatePresence initial={false}>{list.map(WorldCard)}</AnimatePresence>
+      {[
+        ...categoryNames.map((c) => ({ cat: c, list: itemsOf(c) })),
+        ...(items.length || categoryNames.length
+          ? [{ cat: null, list: unclassified }]
+          : []),
+      ].map(({ cat, list }) => {
+        const key = cat === null ? "__none__" : cat;
+        return (
+          <div
+            key={key}
+            className={"cat-group droptarget" + (dropCat === key ? " dragover" : "")}
+            onDragOver={(e) => {
+              if (dragId.current == null) return;
+              e.preventDefault();
+              setDropCat(key);
+            }}
+            onDragLeave={(e) => {
+              if (e.currentTarget.contains(e.relatedTarget)) return;
+              setDropCat(null);
+            }}
+            onDrop={(e) => onGroupDrop(e, cat)}
+          >
+            <div className="cat-header" onClick={() => toggle(key)}>
+              <span className="vol-toggle">{collapsed.has(key) ? "▸" : "▾"}</span>
+              <span className="cat-title">{cat === null ? "未分类" : cat}</span>
+              <span className="vol-count">{list.length}</span>
             </div>
-          )}
-        </div>
-      ))}
+            {!collapsed.has(key) && (
+              <div className="grid">
+                <AnimatePresence initial={false}>{list.map(WorldCard)}</AnimatePresence>
+                {list.length === 0 && (
+                  <div className="muted cat-empty">（空，拖动条目到这里）</div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
 
       {/* 编辑弹窗 */}
       <AnimatePresence>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   listCharacters,
   createCharacter,
@@ -33,6 +33,11 @@ export default function CharacterPanel({ projectId, onError }) {
   const [relations, setRelations] = useState([]);
   const [newRel, setNewRel] = useState({ source_name: "", target_name: "", relation: "" });
   const [collapsed, setCollapsed] = useState(() => new Set());
+  const [newCategories, setNewCategories] = useState([]); // 用户新建但暂无成员的分类
+  const [addingCat, setAddingCat] = useState(false);
+  const [catName, setCatName] = useState("");
+  const [dropCat, setDropCat] = useState(null); // 拖拽悬停高亮的分组
+  const dragId = useRef(null);
 
   async function load() {
     try {
@@ -51,26 +56,65 @@ export default function CharacterPanel({ projectId, onError }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  // 按分类分组（未填分类归入「未分类」）
-  const groups = useMemo(() => {
-    const map = new Map();
+  // 有序的分类名（来自现有人物 + 用户新建的空分类）
+  const categoryNames = useMemo(() => {
+    const out = [];
+    const seen = new Set();
     for (const c of items) {
-      const k = (c.category || "").trim() || "未分类";
-      if (!map.has(k)) map.set(k, []);
-      map.get(k).push(c);
+      const k = (c.category || "").trim();
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        out.push(k);
+      }
     }
-    return [...map.entries()];
-  }, [items]);
-  const allCategories = useMemo(
-    () => [...new Set(items.map((c) => (c.category || "").trim()).filter(Boolean))],
-    [items]
-  );
+    for (const k of newCategories) {
+      const kk = (k || "").trim();
+      if (kk && !seen.has(kk)) {
+        seen.add(kk);
+        out.push(kk);
+      }
+    }
+    return out;
+  }, [items, newCategories]);
+  const allCategories = categoryNames;
+  const itemsOf = (cat) =>
+    items.filter((c) => ((c.category || "").trim() || null) === cat);
+  const unclassified = itemsOf(null);
+
   function toggle(cat) {
     setCollapsed((s) => {
       const n = new Set(s);
       n.has(cat) ? n.delete(cat) : n.add(cat);
       return n;
     });
+  }
+
+  function addCategory() {
+    const n = catName.trim();
+    setAddingCat(false);
+    setCatName("");
+    if (!n) return;
+    if (!categoryNames.includes(n)) setNewCategories((s) => [...s, n]);
+  }
+
+  // 拖拽人物卡片到某个分类分组 → 修改其 category
+  async function assignCategory(id, category) {
+    const c = items.find((x) => x.id === id);
+    if (!c) return;
+    if (((c.category || "").trim() || null) === (category || null)) return;
+    try {
+      await updateCharacter(projectId, id, { category: category || null });
+      await load();
+    } catch (e) {
+      onError(e.friendlyMessage);
+    }
+  }
+  function onGroupDrop(e, cat) {
+    e.preventDefault();
+    const id = dragId.current;
+    dragId.current = null;
+    setDropCat(null);
+    if (id != null) assignCategory(id, cat);
   }
 
   async function addRelation() {
@@ -154,7 +198,11 @@ export default function CharacterPanel({ projectId, onError }) {
       exit={{ opacity: 0, scale: 0.94 }}
       whileHover={{ scale: 1.06 }}
       transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-      className="card"
+      className="card draggable-card"
+      draggable
+      onDragStart={() => {
+        dragId.current = c.id;
+      }}
     >
       <div className="row" style={{ justifyContent: "space-between" }}>
         <strong>
@@ -203,28 +251,83 @@ export default function CharacterPanel({ projectId, onError }) {
             <button className="primary" onClick={startNew}>
               + 新建人物
             </button>
+            {addingCat ? (
+              <span className="row" style={{ gap: 6 }}>
+                <input
+                  autoFocus
+                  style={{ width: 150 }}
+                  placeholder="分类名称，如 反派阵营"
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addCategory();
+                    if (e.key === "Escape") {
+                      setAddingCat(false);
+                      setCatName("");
+                    }
+                  }}
+                />
+                <button className="primary" onClick={addCategory}>
+                  确定
+                </button>
+                <button
+                  onClick={() => {
+                    setAddingCat(false);
+                    setCatName("");
+                  }}
+                >
+                  取消
+                </button>
+              </span>
+            ) : (
+              <button onClick={() => setAddingCat(true)}>+ 新建分类</button>
+            )}
           </div>
 
-          {items.length === 0 && (
+          {items.length === 0 && categoryNames.length === 0 && (
             <div className="muted">
               还没有人物，点「新建人物」添加，或在「章节写作」里用 🪄 AI 提取
             </div>
           )}
 
-          {groups.map(([cat, list]) => (
-            <div key={cat} className="cat-group">
-              <div className="cat-header" onClick={() => toggle(cat)}>
-                <span className="vol-toggle">{collapsed.has(cat) ? "▸" : "▾"}</span>
-                <span className="cat-title">{cat}</span>
-                <span className="vol-count">{list.length}</span>
-              </div>
-              {!collapsed.has(cat) && (
-                <div className="grid">
-                  <AnimatePresence initial={false}>{list.map(CharCard)}</AnimatePresence>
+          {[
+            ...categoryNames.map((c) => ({ cat: c, list: itemsOf(c) })),
+            ...(items.length || categoryNames.length
+              ? [{ cat: null, list: unclassified }]
+              : []),
+          ].map(({ cat, list }) => {
+            const key = cat === null ? "__none__" : cat;
+            return (
+              <div
+                key={key}
+                className={"cat-group droptarget" + (dropCat === key ? " dragover" : "")}
+                onDragOver={(e) => {
+                  if (dragId.current == null) return;
+                  e.preventDefault();
+                  setDropCat(key);
+                }}
+                onDragLeave={(e) => {
+                  if (e.currentTarget.contains(e.relatedTarget)) return;
+                  setDropCat(null);
+                }}
+                onDrop={(e) => onGroupDrop(e, cat)}
+              >
+                <div className="cat-header" onClick={() => toggle(key)}>
+                  <span className="vol-toggle">{collapsed.has(key) ? "▸" : "▾"}</span>
+                  <span className="cat-title">{cat === null ? "未分类" : cat}</span>
+                  <span className="vol-count">{list.length}</span>
                 </div>
-              )}
-            </div>
-          ))}
+                {!collapsed.has(key) && (
+                  <div className="grid">
+                    <AnimatePresence initial={false}>{list.map(CharCard)}</AnimatePresence>
+                    {list.length === 0 && (
+                      <div className="muted cat-empty">（空，拖动人物到这里）</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
 
           {/* 人物关系 */}
           <div className="section-title">🔗 人物关系（{relations.length}）</div>
