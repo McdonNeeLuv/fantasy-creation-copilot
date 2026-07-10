@@ -1,4 +1,4 @@
-# Novel Consistency Studio
+# Fantasy Creation Copilot · 繁思创作助手
 
 小说创作辅助工具 —— 帮助长篇小说作者**检测前后一致性**、**追踪伏笔埋设与回收**。
 
@@ -43,8 +43,8 @@
 先克隆项目：
 
 ```bash
-git clone https://github.com/<your-name>/novel-consistency-studio.git
-cd novel-consistency-studio
+git clone https://github.com/<your-name>/fantasy-creation-copilot.git
+cd fantasy-creation-copilot
 ```
 
 ---
@@ -144,7 +144,7 @@ npm run dev
 ## 📁 项目结构
 
 ```
-novel-consistency-studio/
+fantasy-creation-copilot/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py            # FastAPI 入口

@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Novel Consistency Studio",
+    title="Fantasy Creation Copilot",
     description="长篇小说前后一致性检测与伏笔追踪辅助工具",
     version="0.1.0",
     lifespan=lifespan,
@@ -72,7 +72,7 @@ app.include_router(settings_router.router)
 @app.get("/")
 def root():
     return {
-        "app": "Novel Consistency Studio",
+        "app": "Fantasy Creation Copilot",
         "status": "ok",
         "docs": "/docs",
     }
