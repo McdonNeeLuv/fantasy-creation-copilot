@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useChapterWorkspace } from "./ChapterWorkspace";
 import QuickAddModal from "./QuickAddModal";
 import ChapterFunctions from "./ChapterFunctions";
+import Modal from "./Modal";
 
 function buildGroups(volumes, chapters) {
   const byVol = new Map();
@@ -57,6 +58,8 @@ export default function ChaptersMain() {
   const [dragOverKey, setDragOverKey] = useState(null);
   const [dragOverChapter, setDragOverChapter] = useState(null);
   const [editingVol, setEditingVol] = useState(null); // {id, title}
+  const [showNewVol, setShowNewVol] = useState(false);
+  const [volTitle, setVolTitle] = useState("");
   const [selected, setSelected] = useState(() => new Set()); // 多选的章节 id
   const dragIds = useRef([]);
 
@@ -252,7 +255,8 @@ export default function ChaptersMain() {
                 <button
                   onClick={() => {
                     setNewMenu(false);
-                    handleNewVolume();
+                    setVolTitle("");
+                    setShowNewVol(true);
                   }}
                 >
                   📚 新建卷
@@ -469,6 +473,41 @@ export default function ChaptersMain() {
             onClose={() => setQuickAdd(null)}
             onDone={onQuickAddDone}
           />
+        )}
+      </AnimatePresence>
+
+      {/* 新建卷弹窗 */}
+      <AnimatePresence>
+        {showNewVol && (
+          <Modal key="new-vol" title="新建卷" onClose={() => setShowNewVol(false)}>
+            <div className="field">
+              <label>卷名称</label>
+              <input
+                autoFocus
+                placeholder="例如：第一卷 · 初入江湖"
+                value={volTitle}
+                onChange={(e) => setVolTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleNewVolume(volTitle);
+                    setShowNewVol(false);
+                  }
+                }}
+              />
+            </div>
+            <div className="modal-actions">
+              <button onClick={() => setShowNewVol(false)}>取消</button>
+              <button
+                className="primary"
+                onClick={() => {
+                  handleNewVolume(volTitle);
+                  setShowNewVol(false);
+                }}
+              >
+                确定
+              </button>
+            </div>
+          </Modal>
         )}
       </AnimatePresence>
     </div>

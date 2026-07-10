@@ -17,7 +17,7 @@ export default function WorldSettingPanel({ projectId, onError }) {
   const [editing, setEditing] = useState(null);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const [newCategories, setNewCategories] = useState([]);
-  const [addingCat, setAddingCat] = useState(false);
+  const [showNewCat, setShowNewCat] = useState(false);
   const [catName, setCatName] = useState("");
   const [dropCat, setDropCat] = useState(null);
   const dragId = useRef(null);
@@ -68,10 +68,13 @@ export default function WorldSettingPanel({ projectId, onError }) {
 
   function addCategory() {
     const n = catName.trim();
-    setAddingCat(false);
-    setCatName("");
-    if (!n) return;
+    if (!n) {
+      onError("请填写分类名称");
+      return;
+    }
     if (!categoryNames.includes(n)) setNewCategories((s) => [...s, n]);
+    setShowNewCat(false);
+    setCatName("");
   }
 
   async function assignCategory(id, category) {
@@ -158,37 +161,7 @@ export default function WorldSettingPanel({ projectId, onError }) {
         <button className="primary" onClick={() => setEditing({ ...EMPTY })}>
           + 新建条目
         </button>
-        {addingCat ? (
-          <span className="row" style={{ gap: 6 }}>
-            <input
-              autoFocus
-              style={{ width: 150 }}
-              placeholder="分类名称，如 修炼体系"
-              value={catName}
-              onChange={(e) => setCatName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") addCategory();
-                if (e.key === "Escape") {
-                  setAddingCat(false);
-                  setCatName("");
-                }
-              }}
-            />
-            <button className="primary" onClick={addCategory}>
-              确定
-            </button>
-            <button
-              onClick={() => {
-                setAddingCat(false);
-                setCatName("");
-              }}
-            >
-              取消
-            </button>
-          </span>
-        ) : (
-          <button onClick={() => setAddingCat(true)}>+ 新建分类</button>
-        )}
+        <button onClick={() => { setCatName(""); setShowNewCat(true); }}>+ 新建分类</button>
       </div>
 
       {items.length === 0 && categoryNames.length === 0 && (
@@ -277,6 +250,32 @@ export default function WorldSettingPanel({ projectId, onError }) {
               <button onClick={() => setEditing(null)}>取消</button>
               <button className="primary" onClick={save}>
                 保存
+              </button>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* 新建分类弹窗 */}
+      <AnimatePresence>
+        {showNewCat && (
+          <Modal key="world-newcat" title="新建分类" onClose={() => setShowNewCat(false)}>
+            <div className="field">
+              <label>分类名称</label>
+              <input
+                autoFocus
+                placeholder="例如：修炼体系 / 势力 / 地理"
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addCategory();
+                }}
+              />
+            </div>
+            <div className="modal-actions">
+              <button onClick={() => setShowNewCat(false)}>取消</button>
+              <button className="primary" onClick={addCategory}>
+                确定
               </button>
             </div>
           </Modal>

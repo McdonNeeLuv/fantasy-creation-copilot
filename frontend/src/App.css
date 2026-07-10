@@ -517,14 +517,41 @@
   margin-bottom: 14px;
   flex-wrap: wrap;
 }
-.banner-error {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
-  color: var(--danger);
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  margin-bottom: 14px;
-  font-size: 13px;
+/* ---- 全局瞬时提示 Toast（屏幕顶部居中，2 秒自动淡出） ---- */
+.toast-layer {
+  position: fixed;
+  top: 24px;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  cursor: pointer;
+  max-width: min(80vw, 520px);
+  padding: 12px 22px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: var(--shadow-md, 0 8px 30px rgba(0, 0, 0, 0.18));
+  backdrop-filter: blur(6px);
+}
+.toast-error {
+  background: color-mix(in srgb, var(--danger) 92%, #000 8%);
+  border: 1px solid color-mix(in srgb, var(--danger) 60%, #fff);
+  color: #fff;
+}
+.toast-success {
+  background: #12a150;
+  border: 1px solid color-mix(in srgb, #12a150 60%, #fff);
+  color: #fff;
 }
 
 /* ---- 章节编辑器 ---- */
@@ -1260,6 +1287,11 @@
 .rel-item .arrow {
   color: var(--accent);
   font-weight: 600;
+}
+button.mini {
+  padding: 2px 10px;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
 }
 .section-title {
   font-size: 15px;

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import "./App.css";
 import { listProjects, deleteProject, createProject, uploadChapters } from "./api/client";
 import { useConfirm } from "./components/ConfirmProvider";
+import { useToast } from "./components/ToastProvider";
 import { ChapterWorkspaceProvider } from "./components/ChapterWorkspace";
 import ChaptersMain from "./components/ChaptersMain";
 import CharacterPanel from "./components/CharacterPanel";
@@ -36,7 +37,6 @@ export default function App() {
   const [projects, setProjects] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [tab, setTab] = useState("chapters");
-  const [error, setError] = useState("");
   const [theme, setTheme] = useState(getInitialTheme);
   // 开场动画：同一会话只展示一次（刷新不重复；关闭标签重开会再看到）
   const [showIntro, setShowIntro] = useState(
@@ -50,6 +50,7 @@ export default function App() {
   const [showNewProject, setShowNewProject] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const confirm = useConfirm();
+  const setError = useToast();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -242,7 +243,6 @@ export default function App() {
               ))}
             </nav>
             <div className="content">
-              {error && <div className="banner-error">{error}</div>}
               <AnimatePresence mode="wait">
                 <motion.div
                   key={tab}

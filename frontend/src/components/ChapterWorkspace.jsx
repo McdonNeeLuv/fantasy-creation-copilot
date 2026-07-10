@@ -93,9 +93,9 @@ export function ChapterWorkspaceProvider({ projectId, onError, children }) {
   }
 
   // ---- 卷操作 ----
-  async function handleNewVolume() {
+  async function handleNewVolume(title = "新建卷") {
     try {
-      await createVolume(projectId, { title: "新建卷" });
+      await createVolume(projectId, { title: title.trim() || "新建卷" });
       await load();
     } catch (e) {
       onError(e.friendlyMessage);

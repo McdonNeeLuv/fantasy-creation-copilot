@@ -37,16 +37,45 @@
 
 ## 🚀 本地部署
 
-> 前置要求：Python 3.10+、Node.js 18+
+> 前置要求：**Python 3.10+**、**Node.js 18+**（自带 npm）。
+> 先确认已安装：`python --version`（Windows 也可能是 `py --version`）、`node --version`、`npm --version`。
 
-### 1. 克隆项目
+先克隆项目：
 
 ```bash
 git clone https://github.com/<your-name>/novel-consistency-studio.git
 cd novel-consistency-studio
 ```
 
-### 2. 启动后端
+---
+
+### 方式 A：一键启动脚本（推荐）
+
+项目根目录提供了跨平台启动脚本，会自动完成「建虚拟环境 → 装后端依赖 → 准备 `.env` → 后台起后端 → 装前端依赖 → 起前端」全过程：
+
+**macOS / Linux：**
+
+```bash
+./start.sh
+```
+
+（首次运行若提示无权限：`chmod +x start.sh` 后重试。）
+
+**Windows：** 双击 `start.bat`，或在 PowerShell / CMD 里运行：
+
+```bat
+start.bat
+```
+
+脚本执行完会提示 `服务已启动，请访问 http://localhost:5173`。
+
+> ⚠️ 首次运行前，请记得编辑 `backend/.env` 填入你自己的模型 API Key（脚本会在缺失时自动从 `.env.example` 复制一份）。也可以先启动，再到界面里「⚙️ 模型 API 设置」中填写。
+
+---
+
+### 方式 B：手动启动
+
+#### 1. 启动后端
 
 ```bash
 cd backend
@@ -75,7 +104,7 @@ uvicorn app.main:app --reload --port 8000
 - 交互式文档（Swagger）：<http://localhost:8000/docs>
 - 健康检查：<http://localhost:8000/api/health>
 
-### 3. 启动前端
+#### 2. 启动前端
 
 ```bash
 cd frontend
@@ -84,6 +113,19 @@ npm run dev
 ```
 
 前端开发服务器：<http://localhost:5173>
+
+---
+
+### 🛠 常见问题排查
+
+| 现象 | 处理办法 |
+| --- | --- |
+| **端口被占用**（`address already in use` / `Port 5173 is already in use`）| 后端换端口：`uvicorn app.main:app --reload --port 8001`；前端换端口：`npm run dev -- --port 5174`。或先结束占用进程（macOS/Linux：`lsof -i :8000`；Windows：`netstat -ano \| findstr :8000` 找到 PID 再 `taskkill /PID <pid> /F`）。 |
+| **pip 安装依赖失败 / 太慢** | 升级 pip：`python -m pip install --upgrade pip`；国内可换源：`pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple`。 |
+| **npm install 失败 / 太慢** | 换淘宝镜像：`npm install --registry=https://registry.npmmirror.com`；或删除 `frontend/node_modules` 与 `package-lock.json` 后重装。 |
+| **PowerShell 无法激活虚拟环境**（`无法加载脚本，因为在此系统上禁止运行脚本`）| 以当前用户放开策略：`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`，或改用 CMD：`.venv\Scripts\activate.bat`。 |
+| **检测/提取报错「未配置 API Key」或 502** | 检查 `backend/.env` 是否已填 Key，或在界面「⚙️ 模型 API 设置」里配置并「测试连通性」。 |
+| **前端能打开但操作报网络错误** | 确认后端已在 `http://localhost:8000` 运行（打开 <http://localhost:8000/docs> 验证）。 |
 
 ## ⚙️ 配置说明（backend/.env）
 
@@ -120,6 +162,8 @@ novel-consistency-studio/
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/                  # React + Vite
+├── start.sh                   # 一键启动脚本（macOS / Linux）
+├── start.bat                  # 一键启动脚本（Windows）
 ├── .gitignore
 ├── README.md
 └── LICENSE                    # MIT

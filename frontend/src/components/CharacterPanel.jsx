@@ -6,6 +6,7 @@ import {
   deleteCharacter,
   listRelations,
   createRelation,
+  updateRelation,
   deleteRelation,
 } from "../api/client";
 import { AnimatePresence, motion } from "framer-motion";
@@ -34,8 +35,10 @@ export default function CharacterPanel({ projectId, onError }) {
   const [newRel, setNewRel] = useState({ source_name: "", target_name: "", relation: "" });
   const [collapsed, setCollapsed] = useState(() => new Set());
   const [newCategories, setNewCategories] = useState([]); // 用户新建但暂无成员的分类
-  const [addingCat, setAddingCat] = useState(false);
+  const [showNewCat, setShowNewCat] = useState(false);
   const [catName, setCatName] = useState("");
+  const [showAddRel, setShowAddRel] = useState(false);
+  const [editRel, setEditRel] = useState(null); // 正在编辑的关系
   const [dropCat, setDropCat] = useState(null); // 拖拽悬停高亮的分组
   const dragId = useRef(null);
 
@@ -91,10 +94,13 @@ export default function CharacterPanel({ projectId, onError }) {
 
   function addCategory() {
     const n = catName.trim();
-    setAddingCat(false);
-    setCatName("");
-    if (!n) return;
+    if (!n) {
+      onError("请填写分类名称");
+      return;
+    }
     if (!categoryNames.includes(n)) setNewCategories((s) => [...s, n]);
+    setShowNewCat(false);
+    setCatName("");
   }
 
   // 拖拽人物卡片到某个分类分组 → 修改其 category
@@ -125,6 +131,20 @@ export default function CharacterPanel({ projectId, onError }) {
     try {
       await createRelation(projectId, newRel);
       setNewRel({ source_name: "", target_name: "", relation: "" });
+      setShowAddRel(false);
+      await load();
+    } catch (e) {
+      onError(e.friendlyMessage);
+    }
+  }
+  async function saveEditRel() {
+    if (!editRel) return;
+    try {
+      await updateRelation(projectId, editRel.id, {
+        relation: editRel.relation || "",
+        description: editRel.description || "",
+      });
+      setEditRel(null);
       await load();
     } catch (e) {
       onError(e.friendlyMessage);
@@ -251,37 +271,7 @@ export default function CharacterPanel({ projectId, onError }) {
             <button className="primary" onClick={startNew}>
               + 新建人物
             </button>
-            {addingCat ? (
-              <span className="row" style={{ gap: 6 }}>
-                <input
-                  autoFocus
-                  style={{ width: 150 }}
-                  placeholder="分类名称，如 反派阵营"
-                  value={catName}
-                  onChange={(e) => setCatName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") addCategory();
-                    if (e.key === "Escape") {
-                      setAddingCat(false);
-                      setCatName("");
-                    }
-                  }}
-                />
-                <button className="primary" onClick={addCategory}>
-                  确定
-                </button>
-                <button
-                  onClick={() => {
-                    setAddingCat(false);
-                    setCatName("");
-                  }}
-                >
-                  取消
-                </button>
-              </span>
-            ) : (
-              <button onClick={() => setAddingCat(true)}>+ 新建分类</button>
-            )}
+            <button onClick={() => { setCatName(""); setShowNewCat(true); }}>+ 新建分类</button>
           </div>
 
           {items.length === 0 && categoryNames.length === 0 && (
@@ -332,26 +322,14 @@ export default function CharacterPanel({ projectId, onError }) {
           {/* 人物关系 */}
           <div className="section-title">🔗 人物关系（{relations.length}）</div>
           <div className="card no-hover">
-            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <input
-                style={{ width: 130 }}
-                placeholder="人物 A"
-                value={newRel.source_name}
-                onChange={(e) => setNewRel({ ...newRel, source_name: e.target.value })}
-              />
-              <input
-                style={{ width: 110 }}
-                placeholder="关系（师徒…）"
-                value={newRel.relation}
-                onChange={(e) => setNewRel({ ...newRel, relation: e.target.value })}
-              />
-              <input
-                style={{ width: 130 }}
-                placeholder="人物 B"
-                value={newRel.target_name}
-                onChange={(e) => setNewRel({ ...newRel, target_name: e.target.value })}
-              />
-              <button className="primary" onClick={addRelation}>
+            <div className="toolbar" style={{ marginBottom: 0 }}>
+              <button
+                className="primary"
+                onClick={() => {
+                  setNewRel({ source_name: "", target_name: "", relation: "" });
+                  setShowAddRel(true);
+                }}
+              >
                 + 添加关系
               </button>
             </div>
@@ -362,13 +340,14 @@ export default function CharacterPanel({ projectId, onError }) {
                   <span className="arrow">—{r.relation ? ` ${r.relation} ` : " "}→</span>
                   <strong>{r.target_name}</strong>
                   {r.description && <span className="muted">· {r.description}</span>}
-                  <button
-                    className="del"
-                    style={{ marginLeft: "auto" }}
-                    onClick={() => removeRelation(r.id)}
-                  >
-                    ✕
-                  </button>
+                  <div className="row" style={{ gap: 4, marginLeft: "auto" }}>
+                    <button className="mini" onClick={() => setEditRel({ ...r })}>
+                      编辑
+                    </button>
+                    <button className="del" onClick={() => removeRelation(r.id)}>
+                      ✕
+                    </button>
+                  </div>
                 </div>
               ))}
               {relations.length === 0 && (
@@ -462,6 +441,106 @@ export default function CharacterPanel({ projectId, onError }) {
             <div className="modal-actions">
               <button onClick={() => setEditing(null)}>取消</button>
               <button className="primary" onClick={save}>
+                保存
+              </button>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* 新建分类弹窗 */}
+      <AnimatePresence>
+        {showNewCat && (
+          <Modal key="char-newcat" title="新建分类" onClose={() => setShowNewCat(false)}>
+            <div className="field">
+              <label>分类名称</label>
+              <input
+                autoFocus
+                placeholder="例如：反派阵营 / 青云宗 / 主角团"
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addCategory();
+                }}
+              />
+            </div>
+            <div className="modal-actions">
+              <button onClick={() => setShowNewCat(false)}>取消</button>
+              <button className="primary" onClick={addCategory}>
+                确定
+              </button>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* 添加关系弹窗 */}
+      <AnimatePresence>
+        {showAddRel && (
+          <Modal key="char-addrel" title="添加人物关系" onClose={() => setShowAddRel(false)}>
+            <div className="field">
+              <label>人物 A *</label>
+              <input
+                autoFocus
+                placeholder="关系起点人物名"
+                value={newRel.source_name}
+                onChange={(e) => setNewRel({ ...newRel, source_name: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>关系类型</label>
+              <input
+                placeholder="例如：师徒 / 敌对 / 兄妹"
+                value={newRel.relation}
+                onChange={(e) => setNewRel({ ...newRel, relation: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>人物 B *</label>
+              <input
+                placeholder="关系终点人物名"
+                value={newRel.target_name}
+                onChange={(e) => setNewRel({ ...newRel, target_name: e.target.value })}
+              />
+            </div>
+            <div className="modal-actions">
+              <button onClick={() => setShowAddRel(false)}>取消</button>
+              <button className="primary" onClick={addRelation}>
+                确定
+              </button>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+
+      {/* 编辑关系弹窗 */}
+      <AnimatePresence>
+        {editRel && (
+          <Modal key="char-editrel" title="编辑人物关系" onClose={() => setEditRel(null)}>
+            <div className="muted" style={{ marginBottom: 10 }}>
+              <strong>{editRel.source_name}</strong> → <strong>{editRel.target_name}</strong>
+            </div>
+            <div className="field">
+              <label>关系类型</label>
+              <input
+                autoFocus
+                placeholder="例如：师徒 / 敌对 / 兄妹"
+                value={editRel.relation || ""}
+                onChange={(e) => setEditRel({ ...editRel, relation: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>详细备注说明</label>
+              <textarea
+                rows={4}
+                placeholder="记录这段关系的来龙去脉、变化、伏笔等细节"
+                value={editRel.description || ""}
+                onChange={(e) => setEditRel({ ...editRel, description: e.target.value })}
+              />
+            </div>
+            <div className="modal-actions">
+              <button onClick={() => setEditRel(null)}>取消</button>
+              <button className="primary" onClick={saveEditRel}>
                 保存
               </button>
             </div>
