@@ -40,6 +40,7 @@ export default function CharacterPanel({ projectId, onError }) {
   const [showAddRel, setShowAddRel] = useState(false);
   const [editRel, setEditRel] = useState(null); // 正在编辑的关系
   const [relSortDesc, setRelSortDesc] = useState(true); // 关系排序：默认最新在前
+  const [search, setSearch] = useState("");
   const [dropCat, setDropCat] = useState(null); // 拖拽悬停高亮的分组
   const dragId = useRef(null);
 
@@ -87,8 +88,18 @@ export default function CharacterPanel({ projectId, onError }) {
     const arr = [...relations].sort((a, b) => a.id - b.id);
     return relSortDesc ? arr.reverse() : arr;
   }, [relations, relSortDesc]);
+  // 关键字搜索：匹配姓名 / 定位 / 分类 / 身份 / 性格 / 外貌
+  const visibleItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((c) =>
+      [c.name, c.role, c.category, c.identity, c.personality, c.appearance]
+        .filter(Boolean)
+        .some((f) => String(f).toLowerCase().includes(q))
+    );
+  }, [items, search]);
   const itemsOf = (cat) =>
-    items.filter((c) => ((c.category || "").trim() || null) === cat);
+    visibleItems.filter((c) => ((c.category || "").trim() || null) === cat);
   const unclassified = itemsOf(null);
 
   function toggle(cat) {
@@ -279,6 +290,12 @@ export default function CharacterPanel({ projectId, onError }) {
               + 新建人物
             </button>
             <button onClick={() => { setCatName(""); setShowNewCat(true); }}>+ 新建分类</button>
+            <input
+              style={{ flex: 1, minWidth: 200 }}
+              placeholder="🔍 搜索人物（姓名 / 定位 / 分类 / 身份 / 性格）"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
 
           {items.length === 0 && categoryNames.length === 0 && (
@@ -287,12 +304,18 @@ export default function CharacterPanel({ projectId, onError }) {
             </div>
           )}
 
+          {search.trim() && visibleItems.length === 0 && items.length > 0 && (
+            <div className="muted">没有匹配「{search.trim()}」的人物</div>
+          )}
+
           {[
             ...categoryNames.map((c) => ({ cat: c, list: itemsOf(c) })),
             ...(items.length || categoryNames.length
               ? [{ cat: null, list: unclassified }]
               : []),
-          ].map(({ cat, list }) => {
+          ]
+            .filter(({ list }) => !search.trim() || list.length > 0)
+            .map(({ cat, list }) => {
             const key = cat === null ? "__none__" : cat;
             return (
               <div
@@ -314,7 +337,7 @@ export default function CharacterPanel({ projectId, onError }) {
                   <span className="cat-title">{cat === null ? "未分类" : cat}</span>
                   <span className="vol-count">{list.length}</span>
                 </div>
-                {!collapsed.has(key) && (
+                {(!collapsed.has(key) || search.trim()) && (
                   <div className="grid">
                     <AnimatePresence initial={false}>{list.map(CharCard)}</AnimatePresence>
                     {list.length === 0 && (

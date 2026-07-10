@@ -19,6 +19,7 @@ export default function WorldSettingPanel({ projectId, onError }) {
   const [newCategories, setNewCategories] = useState([]);
   const [showNewCat, setShowNewCat] = useState(false);
   const [catName, setCatName] = useState("");
+  const [search, setSearch] = useState("");
   const [dropCat, setDropCat] = useState(null);
   const dragId = useRef(null);
 
@@ -54,8 +55,18 @@ export default function WorldSettingPanel({ projectId, onError }) {
     return out;
   }, [items, newCategories]);
   const allCategories = categoryNames;
+  // 关键字搜索：匹配标题 / 分类 / 内容
+  const visibleItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((s) =>
+      [s.title, s.category, s.content]
+        .filter(Boolean)
+        .some((f) => String(f).toLowerCase().includes(q))
+    );
+  }, [items, search]);
   const itemsOf = (cat) =>
-    items.filter((s) => ((s.category || "").trim() || null) === cat);
+    visibleItems.filter((s) => ((s.category || "").trim() || null) === cat);
   const unclassified = itemsOf(null);
 
   function toggle(cat) {
@@ -162,10 +173,20 @@ export default function WorldSettingPanel({ projectId, onError }) {
           + 新建条目
         </button>
         <button onClick={() => { setCatName(""); setShowNewCat(true); }}>+ 新建分类</button>
+        <input
+          style={{ flex: 1, minWidth: 200 }}
+          placeholder="🔍 搜索世界观（标题 / 分类 / 内容）"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {items.length === 0 && categoryNames.length === 0 && (
         <div className="muted">还没有世界观条目</div>
+      )}
+
+      {search.trim() && visibleItems.length === 0 && items.length > 0 && (
+        <div className="muted">没有匹配「{search.trim()}」的世界观条目</div>
       )}
 
       {[
@@ -173,7 +194,9 @@ export default function WorldSettingPanel({ projectId, onError }) {
         ...(items.length || categoryNames.length
           ? [{ cat: null, list: unclassified }]
           : []),
-      ].map(({ cat, list }) => {
+      ]
+        .filter(({ list }) => !search.trim() || list.length > 0)
+        .map(({ cat, list }) => {
         const key = cat === null ? "__none__" : cat;
         return (
           <div
@@ -195,7 +218,7 @@ export default function WorldSettingPanel({ projectId, onError }) {
               <span className="cat-title">{cat === null ? "未分类" : cat}</span>
               <span className="vol-count">{list.length}</span>
             </div>
-            {!collapsed.has(key) && (
+            {(!collapsed.has(key) || search.trim()) && (
               <div className="grid">
                 <AnimatePresence initial={false}>{list.map(WorldCard)}</AnimatePresence>
                 {list.length === 0 && (
