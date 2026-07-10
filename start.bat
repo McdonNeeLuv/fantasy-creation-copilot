@@ -1,50 +1,73 @@
 @echo off
-REM 繁思创作助手 · 一键启动脚本（Windows）
-REM 作用：准备后端虚拟环境+依赖 -> 新窗口启动后端 -> 准备前端依赖 -> 启动前端
+REM Fantasy Creation Copilot - one-click start script (Windows)
+REM Steps: backend venv + deps -> start backend in a new window -> frontend deps -> start frontend
+REM NOTE: keep this file ASCII-only. Non-ASCII bytes are parsed with the console OEM
+REM code page and corrupt the script on non-UTF-8 systems.
 setlocal
-chcp 65001 >nul
-cd /d "%~dp0"
 
-echo ==^> 准备后端（backend）
-cd backend
+set "ROOT=%~dp0"
+set "BACKEND=%ROOT%backend"
+set "FRONTEND=%ROOT%frontend"
 
-if not exist ".venv\" (
-    echo     创建虚拟环境 .venv
+echo ==^> Preparing backend
+cd /d "%BACKEND%" || (
+    echo [ERROR] backend folder not found: %BACKEND%
+    pause
+    exit /b 1
+)
+
+if not exist ".venv\Scripts\activate.bat" (
+    echo     Creating virtualenv .venv
     python -m venv .venv
     if errorlevel 1 (
-        echo [错误] 创建虚拟环境失败，请确认已安装 Python 3.10+ 并加入 PATH。
+        echo [ERROR] Failed to create virtualenv. Install Python 3.10+ and add it to PATH.
         pause
         exit /b 1
     )
 )
 
-call .venv\Scripts\activate.bat
+call ".venv\Scripts\activate.bat"
 
-echo     安装后端依赖
+echo     Installing backend dependencies
 python -m pip install --upgrade pip -q
-pip install -r requirements.txt -q
-
-if not exist ".env" (
-    echo     未找到 .env，从 .env.example 复制一份（请稍后填入你的 API Key）
-    copy /Y .env.example .env >nul
+python -m pip install -r "%BACKEND%\requirements.txt" -q
+if errorlevel 1 (
+    echo [ERROR] pip install failed.
+    pause
+    exit /b 1
 )
 
-echo ==^> 新窗口启动后端（http://localhost:8000）
-start "繁思-后端" cmd /k "call .venv\Scripts\activate.bat && uvicorn app.main:app --port 8000"
+if not exist ".env" (
+    echo     No .env found, copying from .env.example ^(fill in your API key later^)
+    copy /Y ".env.example" ".env" >nul
+)
 
-cd ..\frontend
+echo ==^> Starting backend in a new window ^(http://localhost:8000^)
+start "Backend" /d "%BACKEND%" cmd /k "call .venv\Scripts\activate.bat && uvicorn app.main:app --port 8000"
 
-echo ==^> 准备前端（frontend）
+echo ==^> Preparing frontend
+cd /d "%FRONTEND%" || (
+    echo [ERROR] frontend folder not found: %FRONTEND%
+    pause
+    exit /b 1
+)
+
 if not exist "node_modules\" (
-    echo     安装前端依赖（npm install）
+    echo     Installing frontend dependencies ^(npm install^)
     call npm install
+    if errorlevel 1 (
+        echo [ERROR] npm install failed.
+        pause
+        exit /b 1
+    )
 )
 
 echo.
 echo ======================================================
-echo   服务已启动，请访问 http://localhost:5173
-echo   后端 API 文档： http://localhost:8000/docs
-echo   关闭本窗口或按 Ctrl+C 可停止前端；后端在另一个窗口，关掉即可
+echo   Frontend: http://localhost:5173
+echo   Backend API docs: http://localhost:8000/docs
+echo   Ctrl+C or close this window stops the frontend.
+echo   The backend runs in the other window - close it to stop.
 echo ======================================================
 echo.
 
