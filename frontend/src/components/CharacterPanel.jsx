@@ -32,13 +32,14 @@ export default function CharacterPanel({ projectId, onError }) {
   const [attrKey, setAttrKey] = useState("");
   const [attrVal, setAttrVal] = useState("");
   const [relations, setRelations] = useState([]);
-  const [newRel, setNewRel] = useState({ source_name: "", target_name: "", relation: "" });
+  const [newRel, setNewRel] = useState({ source_name: "", target_name: "", relation: "", description: "" });
   const [collapsed, setCollapsed] = useState(() => new Set());
   const [newCategories, setNewCategories] = useState([]); // 用户新建但暂无成员的分类
   const [showNewCat, setShowNewCat] = useState(false);
   const [catName, setCatName] = useState("");
   const [showAddRel, setShowAddRel] = useState(false);
   const [editRel, setEditRel] = useState(null); // 正在编辑的关系
+  const [relSortDesc, setRelSortDesc] = useState(true); // 关系排序：默认最新在前
   const [dropCat, setDropCat] = useState(null); // 拖拽悬停高亮的分组
   const dragId = useRef(null);
 
@@ -80,6 +81,12 @@ export default function CharacterPanel({ projectId, onError }) {
     return out;
   }, [items, newCategories]);
   const allCategories = categoryNames;
+
+  // 关系排序：默认最新添加（id 大）在最顶层，可切换正序/倒序
+  const sortedRelations = useMemo(() => {
+    const arr = [...relations].sort((a, b) => a.id - b.id);
+    return relSortDesc ? arr.reverse() : arr;
+  }, [relations, relSortDesc]);
   const itemsOf = (cat) =>
     items.filter((c) => ((c.category || "").trim() || null) === cat);
   const unclassified = itemsOf(null);
@@ -326,15 +333,20 @@ export default function CharacterPanel({ projectId, onError }) {
               <button
                 className="primary"
                 onClick={() => {
-                  setNewRel({ source_name: "", target_name: "", relation: "" });
+                  setNewRel({ source_name: "", target_name: "", relation: "", description: "" });
                   setShowAddRel(true);
                 }}
               >
                 + 添加关系
               </button>
+              {relations.length > 1 && (
+                <button onClick={() => setRelSortDesc((v) => !v)} title="切换正序/倒序">
+                  {relSortDesc ? "↓ 最新在前" : "↑ 最早在前"}
+                </button>
+              )}
             </div>
-            <div style={{ marginTop: 12 }}>
-              {relations.map((r) => (
+            <div className="rel-scroll" style={{ marginTop: 12 }}>
+              {sortedRelations.map((r) => (
                 <div key={r.id} className="rel-item">
                   <strong>{r.source_name}</strong>
                   <span className="arrow">—{r.relation ? ` ${r.relation} ` : " "}→</span>
@@ -501,6 +513,15 @@ export default function CharacterPanel({ projectId, onError }) {
                 placeholder="关系终点人物名"
                 value={newRel.target_name}
                 onChange={(e) => setNewRel({ ...newRel, target_name: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>详细备注说明（选填）</label>
+              <textarea
+                rows={3}
+                placeholder="记录这段关系的来龙去脉、变化、伏笔等细节"
+                value={newRel.description}
+                onChange={(e) => setNewRel({ ...newRel, description: e.target.value })}
               />
             </div>
             <div className="modal-actions">

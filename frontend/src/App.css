@@ -1267,6 +1267,12 @@
 }
 
 /* 关系列表 */
+.rel-scroll {
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 6px;
+}
 .rel-item {
   display: flex;
   align-items: center;
